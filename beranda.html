@@ -538,4 +538,29 @@
         if (htmlKegiatan === "") {
           document.getElementById("modalKegiatan").innerHTML = `
             <p style="color: #e74c3c; font-size: 13px;">
-              <em>Belum ada catatan kegiatan untuk siswa ini.</em
+              <em>Belum ada catatan kegiatan untuk siswa ini.</em>
+            </p>`;
+          imgElement.src = "https://via.placeholder.com/600x300?text=Belum+Ada+Foto+Dokumentasi";
+        } else {
+          document.getElementById("modalKegiatan").innerHTML = `<ul style="text-align:left; font-size:13px; padding-left:20px; max-height: 150px; overflow-y: auto;">${htmlKegiatan}</ul>`;
+
+          if (foundPhotos.length > 0) {
+            imgElement.src = foundPhotos[0]; // Tampilkan foto pertama yang ditemukan
+          } else {
+            imgElement.src = "https://via.placeholder.com/600x300?text=Foto+Tidak+Tersedia";
+          }
+        }
+
+      } catch (error) {
+        console.error("Gagal load kegiatan:", error);
+        document.getElementById("modalKegiatan").innerHTML = `<span style="color:red;">Gagal memuat data dari server.</span>`;
+        imgElement.src = "https://via.placeholder.com/600x300?text=Error+Memuat+Gambar";
+      }
+    }
+
+    window.tutupModal = function() {
+      document.getElementById("modalDokumentasi").style.display = "none";
+    }
+  </script>
+</body>
+</html>
