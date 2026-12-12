@@ -127,7 +127,6 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     
-    // Ekspos ke window agar bisa dipakai script biasa di bawah
     window.db = db;
     window.fbTools = { collection, getDocs, query, orderBy, limit, where };
 
@@ -273,7 +272,6 @@
       <a href="admin-informasi.html"><span>📢</span> Informasi</a>
       <a href="admin-konten.html"><span>📝</span> Posting Konten</a>
       <a href="admin-kehadiran.html"><span>📋</span> Kehadiran</a>
-      <!-- MENU BARU UNTUK TABEL -->
       <a href="#" onclick="tampilkanTabelData(); return false;" id="menuKegiatan"><span>📁</span> Hasil Kegiatan</a>
       <a href="data-anggota.html"><span>👥</span> Data Anggota</a>
       <a href="kegiatan.html"><span>📅</span> Kegiatan</a>
@@ -391,13 +389,14 @@
     <div class="modal-content">
       <span class="close-btn" onclick="tutupModal()">&times;</span>
       <h3 id="modalNamaSiswa" style="color: #2a9d8f; margin-bottom: 10px;">Nama Siswa</h3>
-      <p style="color: #555; margin-bottom: 15px;"><strong>Kegiatan:</strong> <span id="modalKegiatan">-</span></p>
-      <img id="modalGambar" src="https://via.placeholder.com/600x300?text=Foto+Dokumentasi+Kegiatan" alt="Dokumentasi">
+      <p style="color: #555; margin-bottom: 15px;"><strong>Kegiatan:</strong></p>
+      <div id="modalKegiatan"></div>
+      <img id="modalGambar" src="" alt="Dokumentasi">
       <p style="font-size: 12px; color: #888; margin-top: 10px;">*Gambar ditarik dari laporan kegiatan yang ada.</p>
     </div>
   </div>
 
-  <!-- SCRIPT PROTEKSI, LOGOUT, SIDEBAR, TAB & JADWAL SHOLAT -->
+  <!-- SCRIPT LOGIKA NAVIGASI & MODAL -->
   <script>
     if (localStorage.getItem("irmaLogin") !== "true") {
       window.location.href = "index.html";
@@ -478,7 +477,6 @@
       document.getElementById('tabelAnggotaSection').style.display = 'block';
       document.getElementById('pageTitle').innerText = "Data Anggota & Hasil Kegiatan";
       
-      // Update Active Menu
       document.querySelectorAll('.sidebar-menu a').forEach(el => el.classList.remove('active'));
       document.getElementById('menuKegiatan').classList.add('active');
       
@@ -497,67 +495,47 @@
       if (window.innerWidth <= 768) closeSidebar();
     }
 
-    // Fungsi Modal Dokumentasi (Terintegrasi dengan KegiatanIRMA)
+    // --- FUNGSI MODAL DOKUMENTASI (DIPERBAIKI TOTAL) ---
     window.bukaModalDokumentasi = async function(namaSiswa, idSiswa) {
       document.getElementById("modalNamaSiswa").innerText = namaSiswa;
-      document.getElementById("modalKegiatan").innerHTML = "Memuat data kegiatan...";
-      document.getElementById("modalGambar").src = "https://via.placeholder.com/600x300?text=Memuat+Gambar...";
+      document.getElementById("modalKegiatan").innerHTML = "<em>Memuat data kegiatan...</em>";
+      
+      const imgElement = document.getElementById("modalGambar");
+      imgElement.src = "https://via.placeholder.com/600x300?text=Memuat+Gambar...";
       
       document.getElementById("modalDokumentasi").style.display = "flex";
 
       try {
-        // Kita ambil koleksi KegiatanIRMA
         const { collection, getDocs } = window.fbTools;
         const snap = await getDocs(collection(window.db, "KegiatanIRMA"));
         
         let htmlKegiatan = "";
-        let fotoUrl = "";
+        let foundPhotos = [];
 
-        // Logika: mencari kegiatan yang namanya mengandung nama siswa atau jika tidak ada, tampilkan 3 terbaru
-        let kegiatanSiswa = [];
         snap.forEach(doc => {
           const data = doc.data();
-          // Sesuaikan logika pencarian ini dengan struktur database Anda
-          if (data.nama.toLowerCase().includes(namaSiswa.toLowerCase()) || (data.deskripsi && data.deskripsi.toLowerCase().includes(namaSiswa.toLowerCase()))) {
-             kegiatanSiswa.push(data);
+          
+          // LOGIKA BARU: Tampilkan jika cocok dengan ID/Nama, ATAU jika kegiatan tersebut umum (unknown/admin)
+          const isMatch = 
+            (data.anggotaId && data.anggotaId === idSiswa) || 
+            (data.namaSiswa && data.namaSiswa.toLowerCase().includes(namaSiswa.toLowerCase())) ||
+            (data.anggotaId === "unknown" || data.namaSiswa === "admin"); // Tampilkan kegiatan umum juga
+
+          if (isMatch) {
+            const tanggal = data.tanggal || "Tanggal tidak diketahui";
+            htmlKegiatan += `<li style="margin-bottom: 8px;">
+                <strong>${data.nama || 'Kegiatan'}</strong> <br>
+                <span style="font-size:11px; color:#666;">📅 ${tanggal} ${data.jam ? '⏰ ' + data.jam : ''}</span>
+            </li>`;
+
+            // Ambil URL Foto yang valid
+            if (data.foto && typeof data.foto === 'string' && data.foto.startsWith("http")) {
+              foundPhotos.push(data.foto);
+            }
           }
         });
 
-        // Jika tidak ada yang cocok, ambil 3 kegiatan terakhir sebagai contoh (opsional)
-        if (kegiatanSiswa.length === 0) {
-          let count = 0;
-          snap.forEach(doc => {
-            if (count < 3) {
-              kegiatanSiswa.push(doc.data());
-              count++;
-            }
-          });
-          htmlKegiatan += `<p style="font-size:11px; color:#e74c3c; margin-bottom:5px;">*Menampilkan kegiatan umum (tidak spesifik siswa ini)</p>`;
-        }
-
-        kegiatanSiswa.forEach(data => {
-          htmlKegiatan += `<li>${data.nama} (${data.tanggal})</li>`;
-          if (data.foto && fotoUrl === "") fotoUrl = data.foto; // Ambil foto pertama
-        });
-
-        document.getElementById("modalKegiatan").innerHTML = `<ul style="text-align:left; font-size:13px; padding-left:20px;">${htmlKegiatan || 'Belum ada kegiatan tercatat.'}</ul>`;
-        
-        if (fotoUrl) {
-          document.getElementById("modalGambar").src = fotoUrl;
-        } else {
-          document.getElementById("modalGambar").src = "https://via.placeholder.com/600x300?text=Belum+Ada+Foto";
-        }
-
-      } catch (error) {
-        console.error("Gagal load kegiatan:", error);
-        document.getElementById("modalKegiatan").innerText = "Gagal memuat data kegiatan.";
-      }
-    }
-
-    window.tutupModal = function() {
-      document.getElementById("modalDokumentasi").style.display = "none";
-    }
-
-  </script>
-</body>
-</html>
+        if (htmlKegiatan === "") {
+          document.getElementById("modalKegiatan").innerHTML = `
+            <p style="color: #e74c3c; font-size: 13px;">
+              <em>Belum ada catatan kegiatan untuk siswa ini.</em
