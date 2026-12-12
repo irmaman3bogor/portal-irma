@@ -20,7 +20,7 @@
     .card { background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
     h3 { color: #0a3622; margin-top: 0; border-bottom: 2px solid #d4af37; padding-bottom: 10px; display: inline-block; margin-bottom: 20px; }
     
-    /* --- FORM INPUT (Muncul untuk Admin & Siswa) --- */
+    /* --- FORM INPUT --- */
     .form-group { margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
     .form-group input, .form-group textarea { flex: 1; min-width: 200px; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-family: inherit; font-size: 14px; }
     .form-group textarea { min-height: 80px; resize: vertical; }
@@ -44,7 +44,7 @@
     .foto-container { margin-top: 10px; }
     .foto-thumb { width: 100%; max-width: 200px; border-radius: 8px; cursor: pointer; border: 2px solid #eee; transition: 0.2s; display: block; }
     .foto-thumb:hover { border-color: #d4af37; transform: scale(1.02); }
-    .foto-error { font-size: 12px; color: #e74c3c; font-style: italic; padding: 10px; background: #ffebee; border-radius: 6px; display: inline-block; }
+    .foto-error { font-size: 12px; color: #e74c3c; font-style: italic; padding: 8px; background: #ffebee; border-radius: 6px; display: inline-block; border: 1px solid #ffcdd2; }
 
     /* Tombol aksi admin (Edit/Hapus) */
     .admin-actions { display: none; margin-top: 10px; }
@@ -94,7 +94,7 @@
       <h2>📅 Laporan Kegiatan IRMA</h2>
     </div>
 
-    <!-- FORM INPUT (MUNCUL UNTUK SEMUA) -->
+    <!-- FORM INPUT -->
     <div class="card" id="formInputContainer">
       <h3>📝 Input Laporan Kegiatan</h3>
       <div class="form-group">
@@ -128,10 +128,10 @@
 
   </div>
 
-  <!-- LIGHTBOX UNTUK LIHAT FOTO UKURAN PENUH -->
+  <!-- LIGHTBOX UNTUK LIHAT FOTO UKURAN PENUH (Sembunyi secara default) -->
   <div id="lightbox" class="lightbox" onclick="tutupLightbox()">
     <span class="close-lightbox">&times;</span>
-    <img id="lightboxImg" src="" alt="Foto Kegiatan">
+    <img id="lightboxImg" src="" alt="Foto Kegiatan" onerror="this.src='https://via.placeholder.com/600x400?text=Gambar+Tidak+Bisa+Dibuka'">
   </div>
 
   <!-- SCRIPT LOGIKA -->
@@ -143,6 +143,9 @@
 
     // --- DETEKSI MODE ---
     document.addEventListener("DOMContentLoaded", () => {
+      // Pastikan Lightbox selalu tertutup saat halaman dimuat
+      document.getElementById("lightbox").style.display = "none";
+
       if (window.parent && window.parent !== window) {
         isAdminMode = false;
         document.getElementById("btnKembali").style.display = "inline-flex";
@@ -159,7 +162,6 @@
       muatData();
     });
 
-    // --- TOMBOL KEMBALI CERDAS ---
     window.kembaliCerdas = function() {
       if (window.parent && window.parent !== window) {
         window.parent.postMessage('tutup-iframe', '*');
@@ -191,7 +193,7 @@
       }
     });
 
-    // --- SIMPAN KEGIATAN (DENGAN anggotaId & namaSiswa) ---
+    // --- SIMPAN KEGIATAN ---
     window.simpanKegiatan = async function() {
       const tanggal = document.getElementById("inTanggal").value;
       const jam = document.getElementById("inJam").value;
@@ -206,7 +208,6 @@
         return;
       }
 
-      // AMBIL ID & NAMA SISWA DARI LOCALSTORAGE
       const savedUid = localStorage.getItem("irmaUserId") || "unknown";
       const userData = localStorage.getItem("userLoginData");
       let namaSiswa = "Siswa";
@@ -225,7 +226,6 @@
           const formData = new FormData();
           formData.append("image", fileFoto);
           
-          // Proses Upload ke ImgBB
           const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
             method: "POST",
             body: formData
@@ -234,22 +234,15 @@
           
           if (result.success) {
             urlFotoBaru = result.data.url;
-            console.log("Upload Berhasil, URL:", urlFotoBaru);
           } else {
-            throw new Error("Gagal mengunggah foto ke ImgBB. Cek koneksi atau API Key.");
+            throw new Error("Gagal mengunggah foto ke ImgBB.");
           }
         }
 
         const dataKegiatan = {
-          tanggal: tanggal, 
-          jam: jam, 
-          nama: nama, 
-          deskripsi: deskripsi,
-          catatan: catatan, 
-          foto: urlFotoBaru, // Menyimpan URL gambar
-          timestamp: new Date().toISOString(),
-          anggotaId: savedUid,
-          namaSiswa: namaSiswa
+          tanggal: tanggal, jam: jam, nama: nama, deskripsi: deskripsi,
+          catatan: catatan, foto: urlFotoBaru, timestamp: new Date().toISOString(),
+          anggotaId: savedUid, namaSiswa: namaSiswa
         };
 
         const { collection, addDoc, doc, updateDoc } = window.fb;
@@ -282,7 +275,7 @@
       }
     }
 
-    // --- MUAT DATA (DENGAN THUMBNAIL FOTO) ---
+    // --- MUAT DATA ---
     async function muatData() {
       const container = document.getElementById("listKegiatan");
       container.innerHTML = '<p class="loading">Memuat data...</p>';
@@ -311,15 +304,15 @@
           let lampiran = "";
           if (d.catatan) lampiran += `<a href="${d.catatan}" target="_blank">📄 Catatan Materi</a>`;
           
-          // TAMPILKAN THUMBNAIL FOTO (DENGAN ERROR HANDLING)
+          // LOGIKA BARU: Jika foto ada tapi rusak, sembunyikan gambarnya dan tampilkan pesan error
           let fotoHtml = "";
-          if (d.foto && d.foto.trim() !== "" && d.foto.startsWith("http")) {
+          if (d.foto && d.foto.startsWith("http")) {
             fotoHtml = `
               <div class="foto-container">
                 <img src="${d.foto}" class="foto-thumb" onclick="bukaLightbox('${d.foto}')" 
                      alt="Foto ${d.nama}" 
                      onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
-                <span class="foto-error" style="display:none;">⚠️ Foto gagal dimuat (Link rusak)</span>
+                <span class="foto-error" style="display:none;">⚠️ Foto tidak dapat dimuat (Link rusak)</span>
               </div>
             `;
           }
@@ -363,12 +356,14 @@
 
     // --- LIGHTBOX FOTO ---
     window.bukaLightbox = function(url) {
-      document.getElementById("lightboxImg").src = url;
+      const img = document.getElementById("lightboxImg");
+      img.src = url;
       document.getElementById("lightbox").style.display = "flex";
     }
 
     window.tutupLightbox = function() {
       document.getElementById("lightbox").style.display = "none";
+      document.getElementById("lightboxImg").src = ""; // Reset src
     }
 
     // --- EDIT DATA ---
