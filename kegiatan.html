@@ -40,6 +40,10 @@
     .lampiran a { display: inline-block; background: #e8f5e9; color: #0a3622; padding: 5px 10px; border-radius: 6px; text-decoration: none; font-size: 12px; margin-right: 5px; border: 1px solid #c8e6c9; }
     .lampiran a:hover { background: #c8e6c9; }
 
+    /* Thumbnail foto di daftar kegiatan */
+    .foto-thumb { width: 100%; max-width: 200px; border-radius: 8px; margin-top: 8px; cursor: pointer; border: 2px solid #eee; transition: 0.2s; }
+    .foto-thumb:hover { border-color: #d4af37; transform: scale(1.02); }
+
     /* Tombol aksi admin (Edit/Hapus) */
     .admin-actions { display: none; margin-top: 10px; }
     .btn-action { padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; border: none; color: white; margin-right: 5px; margin-top: 5px; }
@@ -48,6 +52,12 @@
     .btn-cetak { background: #3498db; }
     
     .loading { text-align: center; color: #666; font-style: italic; padding: 20px; }
+
+    /* MODAL LIGHTBOX FOTO */
+    .lightbox { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); justify-content: center; align-items: center; }
+    .lightbox img { max-width: 90%; max-height: 90%; border-radius: 8px; }
+    .lightbox .close-lightbox { position: absolute; top: 20px; right: 30px; color: white; font-size: 40px; cursor: pointer; font-weight: bold; }
+    .lightbox .close-lightbox:hover { color: #e74c3c; }
 
     @media (max-width: 600px) {
       .kegiatan-item { flex-direction: column; gap: 10px; }
@@ -116,6 +126,12 @@
 
   </div>
 
+  <!-- LIGHTBOX UNTUK LIHAT FOTO UKURAN PENUH -->
+  <div id="lightbox" class="lightbox" onclick="tutupLightbox()">
+    <span class="close-lightbox">&times;</span>
+    <img id="lightboxImg" src="" alt="Foto Kegiatan">
+  </div>
+
   <!-- SCRIPT LOGIKA -->
   <script>
     const IMGBB_API_KEY = "cfe87fa0c5c5467b0ea481926f11e4b5";
@@ -125,13 +141,10 @@
 
     // --- DETEKSI MODE ---
     document.addEventListener("DOMContentLoaded", () => {
-      // Jika dibuka di dalam iframe, kita anggap mode Siswa
       if (window.parent && window.parent !== window) {
         isAdminMode = false;
-        // Tampilkan tombol kembali
         document.getElementById("btnKembali").style.display = "inline-flex";
       } else {
-        // Jika dibuka langsung (bukan iframe), cek apakah Admin
         const userData = localStorage.getItem("userLoginData");
         if (userData) {
           const user = JSON.parse(userData);
@@ -139,10 +152,8 @@
             isAdminMode = true;
           }
         }
-        // Sembunyikan tombol kembali untuk Admin (karena akses lewat sidebar)
         document.getElementById("btnKembali").style.display = "none";
       }
-
       muatData();
     });
 
@@ -178,6 +189,7 @@
       }
     });
 
+    // --- SIMPAN KEGIATAN (DENGAN anggotaId & namaSiswa) ---
     window.simpanKegiatan = async function() {
       const tanggal = document.getElementById("inTanggal").value;
       const jam = document.getElementById("inJam").value;
@@ -190,6 +202,17 @@
       if (!tanggal || !nama) {
         alert("Tanggal dan Nama Kegiatan wajib diisi!");
         return;
+      }
+
+      // AMBIL ID & NAMA SISWA DARI LOCALSTORAGE
+      const savedUid = localStorage.getItem("irmaUserId") || "unknown";
+      const userData = localStorage.getItem("userLoginData");
+      let namaSiswa = "Siswa";
+      if (userData) {
+        try {
+          const user = JSON.parse(userData);
+          namaSiswa = user.nama || user.namaLengkap || "Siswa";
+        } catch(e) {}
       }
 
       btn.textContent = "⏳ Mengirim data...";
@@ -212,8 +235,16 @@
         }
 
         const dataKegiatan = {
-          tanggal: tanggal, jam: jam, nama: nama, deskripsi: deskripsi,
-          catatan: catatan, foto: urlFotoBaru, timestamp: new Date().toISOString()
+          tanggal: tanggal, 
+          jam: jam, 
+          nama: nama, 
+          deskripsi: deskripsi,
+          catatan: catatan, 
+          foto: urlFotoBaru, 
+          timestamp: new Date().toISOString(),
+          // FIELD BARU UNTUK PENCARIAN DOKUMENTASI PER SISWA
+          anggotaId: savedUid,
+          namaSiswa: namaSiswa
         };
 
         const { collection, addDoc, doc, updateDoc } = window.fb;
@@ -246,6 +277,7 @@
       }
     }
 
+    // --- MUAT DATA (DENGAN THUMBNAIL FOTO) ---
     async function muatData() {
       const container = document.getElementById("listKegiatan");
       container.innerHTML = '<p class="loading">Memuat data...</p>';
@@ -273,9 +305,13 @@
 
           let lampiran = "";
           if (d.catatan) lampiran += `<a href="${d.catatan}" target="_blank">📄 Catatan Materi</a>`;
-          if (d.foto) lampiran += `<a href="${d.foto}" target="_blank">🖼️ Foto Kegiatan</a>`;
+          
+          // TAMPILKAN THUMBNAIL FOTO (BISA DIKLIK UNTUK LIGHTBOX)
+          let fotoHtml = "";
+          if (d.foto && d.foto.trim() !== "") {
+            fotoHtml = `<img src="${d.foto}" class="foto-thumb" onclick="bukaLightbox('${d.foto}')" alt="Foto ${d.nama}">`;
+          }
 
-          // Tombol aksi hanya dirender jika mode admin
           let tombolAksi = "";
           if (isAdminMode) {
             tombolAksi = `
@@ -296,8 +332,11 @@
               <div class="info-kegiatan">
                 <h4>${d.nama}</h4>
                 <p>${d.deskripsi || '-'}</p>
-                <p style="font-size:11px; color:#999;">⏰ ${d.jam || 'Waktu belum ditentukan'}</p>
+                <p style="font-size:11px; color:#999;">⏰ ${d.jam || 'Waktu belum ditentukan'} 
+                  ${d.namaSiswa ? ' | 👤 ' + d.namaSiswa : ''}
+                </p>
                 <div class="lampiran">${lampiran}</div>
+                ${fotoHtml}
                 ${tombolAksi}
               </div>
             </div>
@@ -310,6 +349,17 @@
       }
     }
 
+    // --- LIGHTBOX FOTO ---
+    window.bukaLightbox = function(url) {
+      document.getElementById("lightboxImg").src = url;
+      document.getElementById("lightbox").style.display = "flex";
+    }
+
+    window.tutupLightbox = function() {
+      document.getElementById("lightbox").style.display = "none";
+    }
+
+    // --- EDIT DATA ---
     window.editData = async function(id) {
       try {
         const { doc, getDoc } = window.fb;
@@ -329,6 +379,7 @@
       } catch (error) { console.error(error); }
     }
 
+    // --- HAPUS DATA ---
     window.hapusData = async function(id, nama) {
       if (!confirm(`Yakin ingin menghapus kegiatan "${nama}"?`)) return;
       try {
