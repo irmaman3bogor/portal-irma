@@ -223,7 +223,7 @@
       // 5. Ambil Data Siswa untuk Tabel Kegiatan
       const tbodySiswa = document.getElementById("tbodyDataSiswa");
       try {
-        const snapSiswa = await getDocs(collection(db, "biodata_siswa"));
+        const snapSiswa = await getDocs(collection(db, "AnggotaIRMA"));
         if (snapSiswa.empty) {
           tbodySiswa.innerHTML = `<tr><td colspan="5">Belum ada data anggota yang masuk.</td></tr>`;
         } else {
