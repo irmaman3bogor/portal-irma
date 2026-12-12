@@ -9,11 +9,16 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Poppins', sans-serif; background: #f4f7f6; padding: 20px; color: #333; }
 
-    /* --- HEADER POLOS (Untuk Iframe Siswa) --- */
-    .page-header { display: flex; align-items: center; gap: 15px; margin-bottom: 25px; border-bottom: 2px solid #e0e0e0; padding-bottom: 15px; }
-    .btn-kembali { background: #6c757d; color: white; text-decoration: none; padding: 8px 15px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; transition: 0.2s; border: none; cursor: pointer; }
-    .btn-kembali:hover { background: #5a6268; }
-    .page-header h2 { color: #0a3622; font-size: 22px; }
+    /* --- HEADER & TOMBOL KEMBALI --- */
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 2px solid #e0e0e0; padding-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+    .page-header h2 { color: #0a3622; font-size: 22px; margin: 0; }
+    
+    .btn-kembali { 
+      background: #6c757d; color: white; text-decoration: none; padding: 10px 18px; 
+      border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-flex; 
+      align-items: center; gap: 8px; transition: 0.2s; border: none; cursor: pointer; 
+    }
+    .btn-kembali:hover { background: #5a6268; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
 
     /* --- MAIN CONTENT --- */
     .container { max-width: 900px; margin: 0 auto; }
@@ -64,6 +69,7 @@
     @media (max-width: 600px) {
       .kegiatan-item { flex-direction: column; gap: 10px; }
       .tanggal-box { width: 100%; display: flex; justify-content: center; gap: 10px; align-items: center; }
+      .page-header { flex-direction: column; align-items: flex-start; }
     }
   </style>
 
@@ -88,10 +94,10 @@
 
   <div class="container">
     
-    <!-- HEADER -->
+    <!-- HEADER DENGAN TOMBOL KEMBALI -->
     <div class="page-header" id="headerKegiatan">
-      <button onclick="kembaliCerdas()" class="btn-kembali" id="btnKembali">← Kembali</button>
       <h2>📅 Laporan Kegiatan IRMA</h2>
+      <button onclick="kembaliCerdas()" class="btn-kembali" id="btnKembali">⬅️ Kembali</button>
     </div>
 
     <!-- FORM INPUT -->
@@ -128,7 +134,7 @@
 
   </div>
 
-  <!-- LIGHTBOX UNTUK LIHAT FOTO UKURAN PENUH (Sembunyi secara default) -->
+  <!-- LIGHTBOX UNTUK LIHAT FOTO UKURAN PENUH -->
   <div id="lightbox" class="lightbox" onclick="tutupLightbox()">
     <span class="close-lightbox">&times;</span>
     <img id="lightboxImg" src="" alt="Foto Kegiatan" onerror="this.src='https://via.placeholder.com/600x400?text=Gambar+Tidak+Bisa+Dibuka'">
@@ -136,19 +142,21 @@
 
   <!-- SCRIPT LOGIKA -->
   <script>
-    const IMGBB_API_KEY = "27f947a31d3ea964ed2ba8c1b6a33ec3";
+    // GANTI DENGAN API KEY BARU ANDA
+    const IMGBB_API_KEY = "27f947a31d3ea964ed2ba8c1b6a33ec3"; 
+    
     let editId = null;
     let urlFotoBaru = "";
     let isAdminMode = false;
 
     // --- DETEKSI MODE ---
     document.addEventListener("DOMContentLoaded", () => {
-      // Pastikan Lightbox selalu tertutup saat halaman dimuat
       document.getElementById("lightbox").style.display = "none";
 
       if (window.parent && window.parent !== window) {
         isAdminMode = false;
-        document.getElementById("btnKembali").style.display = "inline-flex";
+        // Jika di dalam iframe, tombol kembali berfungsi menutup iframe
+        document.getElementById("btnKembali").innerHTML = "⬅️ Kembali ke Beranda";
       } else {
         const userData = localStorage.getItem("userLoginData");
         if (userData) {
@@ -157,15 +165,19 @@
             isAdminMode = true;
           }
         }
-        document.getElementById("btnKembali").style.display = "none";
+        // Jika dibuka langsung (tab baru), tombol kembali ke beranda admin
+        document.getElementById("btnKembali").innerHTML = "⬅️ Kembali ke Beranda Admin";
       }
       muatData();
     });
 
+    // --- TOMBOL KEMBALI CERDAS ---
     window.kembaliCerdas = function() {
       if (window.parent && window.parent !== window) {
+        // Jika di dalam iframe, kirim pesan ke parent untuk menutup iframe
         window.parent.postMessage('tutup-iframe', '*');
       } else {
+        // Jika dibuka langsung, arahkan ke halaman beranda yang sesuai
         const userData = localStorage.getItem("userLoginData");
         if (userData) {
           const user = JSON.parse(userData);
@@ -304,7 +316,6 @@
           let lampiran = "";
           if (d.catatan) lampiran += `<a href="${d.catatan}" target="_blank">📄 Catatan Materi</a>`;
           
-          // LOGIKA BARU: Jika foto ada tapi rusak, sembunyikan gambarnya dan tampilkan pesan error
           let fotoHtml = "";
           if (d.foto && d.foto.startsWith("http")) {
             fotoHtml = `
@@ -363,7 +374,7 @@
 
     window.tutupLightbox = function() {
       document.getElementById("lightbox").style.display = "none";
-      document.getElementById("lightboxImg").src = ""; // Reset src
+      document.getElementById("lightboxImg").src = "";
     }
 
     // --- EDIT DATA ---
