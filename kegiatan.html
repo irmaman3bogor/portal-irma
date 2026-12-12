@@ -10,9 +10,10 @@
     body { font-family: 'Poppins', sans-serif; background: #f4f7f6; padding: 20px; color: #333; }
 
     /* --- HEADER POLOS (Untuk Iframe Siswa) --- */
-    .page-header { display: flex; align-items: center; gap: 15px; margin-bottom: 25px; border-bottom: 2px solid #e0e0e0; padding-bottom: 15px; }
-    .btn-kembali { background: #6c757d; color: white; text-decoration: none; padding: 8px 15px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; transition: 0.2s; border: none; cursor: pointer; }
-    .btn-kembali:hover { background: #5a6268; }
+    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px; border-bottom: 2px solid #e0e0e0; padding-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+    .header-left { display: flex; align-items: center; gap: 15px; }
+    .btn-kembali { background: #0a3622; color: white; text-decoration: none; padding: 8px 15px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; transition: 0.2s; border: none; cursor: pointer; }
+    .btn-kembali:hover { background: #1a5c3a; }
     .page-header h2 { color: #0a3622; font-size: 22px; }
 
     /* --- MAIN CONTENT --- */
@@ -20,7 +21,7 @@
     .card { background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
     h3 { color: #0a3622; margin-top: 0; border-bottom: 2px solid #d4af37; padding-bottom: 10px; display: inline-block; margin-bottom: 20px; }
     
-    /* --- FORM INPUT (Muncul untuk Admin & Siswa) --- */
+    /* --- FORM INPUT --- */
     .form-group { margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
     .form-group input, .form-group textarea { flex: 1; min-width: 200px; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-family: inherit; font-size: 14px; }
     .form-group textarea { min-height: 80px; resize: vertical; }
@@ -52,6 +53,7 @@
     @media (max-width: 600px) {
       .kegiatan-item { flex-direction: column; gap: 10px; }
       .tanggal-box { width: 100%; display: flex; justify-content: center; gap: 10px; align-items: center; }
+      .page-header { flex-direction: column; align-items: flex-start; }
     }
   </style>
 
@@ -76,10 +78,12 @@
 
   <div class="container">
     
-    <!-- HEADER -->
+    <!-- HEADER DENGAN TOMBOL KEMBALI -->
     <div class="page-header" id="headerKegiatan">
-      <button onclick="kembaliCerdas()" class="btn-kembali" id="btnKembali">← Kembali</button>
-      <h2>📅 Laporan Kegiatan IRMA</h2>
+      <div class="header-left">
+        <button onclick="kembaliKeBeranda()" class="btn-kembali" id="btnKembali">⬅️ Kembali ke Beranda</button>
+        <h2>📅 Laporan Kegiatan IRMA</h2>
+      </div>
     </div>
 
     <!-- FORM INPUT (MUNCUL UNTUK SEMUA) -->
@@ -123,15 +127,13 @@
     let urlFotoBaru = "";
     let isAdminMode = false;
 
-    // --- DETEKSI MODE ---
+    // --- DETEKSI MODE & FUNGSI KEMBALI ---
     document.addEventListener("DOMContentLoaded", () => {
-      // Jika dibuka di dalam iframe, kita anggap mode Siswa
       if (window.parent && window.parent !== window) {
         isAdminMode = false;
-        // Tampilkan tombol kembali
-        document.getElementById("btnKembali").style.display = "inline-flex";
+        // Jika di dalam iframe, sembunyikan tombol kembali (karena sudah ada navigasi di beranda siswa)
+        document.getElementById("btnKembali").style.display = "none";
       } else {
-        // Jika dibuka langsung (bukan iframe), cek apakah Admin
         const userData = localStorage.getItem("userLoginData");
         if (userData) {
           const user = JSON.parse(userData);
@@ -139,15 +141,15 @@
             isAdminMode = true;
           }
         }
-        // Sembunyikan tombol kembali untuk Admin (karena akses lewat sidebar)
-        document.getElementById("btnKembali").style.display = "none";
+        // Tampilkan tombol kembali jika diakses langsung dari browser
+        document.getElementById("btnKembali").style.display = "inline-flex";
       }
 
       muatData();
     });
 
-    // --- TOMBOL KEMBALI CERDAS ---
-    window.kembaliCerdas = function() {
+    // Fungsi Tombol Kembali
+    window.kembaliKeBeranda = function() {
       if (window.parent && window.parent !== window) {
         window.parent.postMessage('tutup-iframe', '*');
       } else {
@@ -155,12 +157,12 @@
         if (userData) {
           const user = JSON.parse(userData);
           if (user.email === "admin@irma.sch.id" || user.email === "bendahara@irma.sch.id") {
-            window.location.href = 'beranda.html';
+            window.location.href = 'beranda.html'; // Admin
           } else {
-            window.location.href = 'beranda-siswa.html';
+            window.location.href = 'beranda-siswa.html'; // Siswa
           }
         } else {
-          window.location.href = 'index.html';
+          window.location.href = 'index.html'; // Belum login
         }
       }
     }
@@ -275,7 +277,6 @@
           if (d.catatan) lampiran += `<a href="${d.catatan}" target="_blank">📄 Catatan Materi</a>`;
           if (d.foto) lampiran += `<a href="${d.foto}" target="_blank">🖼️ Foto Kegiatan</a>`;
 
-          // Tombol aksi hanya dirender jika mode admin
           let tombolAksi = "";
           if (isAdminMode) {
             tombolAksi = `
